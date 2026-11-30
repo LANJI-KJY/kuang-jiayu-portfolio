@@ -1,0 +1,108 @@
+const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+// Review updates: keep the portfolio copy concise and add the requested model link.
+const aboutCopy = document.querySelector('#about .about-copy');
+if (aboutCopy) {
+  const paragraphs = [...aboutCopy.querySelectorAll('p')];
+  if (paragraphs[0]) paragraphs[0].textContent = '获成图大赛、3D大赛双料全国一等奖，均连创校史最佳，且为学校在这两项赛事中唯一的国一获奖者/团队（队长）。';
+  paragraphs.slice(1).forEach(paragraph => paragraph.remove());
+}
+const skillPoints = { SolidWorks: 5, AutoCAD: 4, ANSYS: 2, KeyShot: 3 };
+document.querySelectorAll('.skill').forEach(skill => {
+  const name = skill.querySelector('span')?.textContent.trim();
+  const points = skillPoints[name];
+  const level = skill.querySelector('.level');
+  if (!points || !level) return;
+  level.replaceChildren(...Array.from({length: 5}, (_, index) => {
+    const dot = document.createElement('i');
+    if (index >= points) dot.classList.add('empty');
+    return dot;
+  }));
+});
+const robotActions = document.querySelector('#projects .project .project-body .actions');
+if (robotActions) {
+  const originalLink = [...robotActions.querySelectorAll('a')].find(a => a.textContent.trim() === '三维展示');
+  if (originalLink) originalLink.textContent = '作品链接';
+  const modelLink = document.createElement('a');
+  modelLink.href = 'https://www.yuzhouyuan.world/models/69bc03b9f385787ba20e6427/art?modelId=69bc03b9f385787ba20e6427&type=art';
+  modelLink.target = '_blank'; modelLink.rel = 'noopener'; modelLink.textContent = '模型展示';
+  robotActions.append(modelLink);
+  const robotIntro = document.querySelector('#projects .project .project-intro');
+  if (robotIntro) {
+    robotActions.classList.add('project-actions');
+    robotIntro.append(robotActions);
+    robotActions.querySelectorAll('a').forEach(link => link.addEventListener('click', event => event.stopPropagation()));
+  }
+}
+const contactMeta = document.querySelector('#contact .contact p:last-of-type');
+if (contactMeta) contactMeta.textContent = '2027届本科毕业生';
+if (!reduced.matches && matchMedia('(pointer:fine)').matches) {
+  document.querySelectorAll('.glass').forEach(card => card.addEventListener('pointermove', e => {
+    const r = card.getBoundingClientRect();
+    card.style.setProperty('--mx', `${e.clientX-r.left}px`);
+    card.style.setProperty('--my', `${e.clientY-r.top}px`);
+  }));
+}
+if (!reduced.matches && 'IntersectionObserver' in window) {
+  const observer = new IntersectionObserver(entries => entries.forEach(entry => {
+    if (entry.isIntersecting) { entry.target.classList.add('reveal'); observer.unobserve(entry.target); }
+  }), {threshold:.08});
+  document.querySelectorAll('.hero,.section>.section-heading').forEach(el => observer.observe(el));
+}
+const sections = [...document.querySelectorAll('.gallery-section')];
+const filters = [...document.querySelectorAll('[data-filter]')];
+function filterGallery(id) {
+  sections.forEach(section => section.hidden = id !== 'all' && section.id !== id);
+  filters.forEach(button => button.setAttribute('aria-pressed', String(button.dataset.filter === id)));
+}
+filters.forEach(button => button.addEventListener('click', () => filterGallery(button.dataset.filter)));
+window.addEventListener('hashchange', () => { if (sections.some(s => '#'+s.id === location.hash)) filterGallery('all'); });
+document.querySelectorAll('.project').forEach(project => project.addEventListener('toggle', () => {
+  project.querySelector('.detail-label').textContent = project.open ? '收起项目详情' : '展开项目详情';
+}));
+const viewer = document.querySelector('#lightbox');
+const image = document.querySelector('#viewer-image');
+const caption = document.querySelector('#image-caption');
+const original = document.querySelector('#original');
+const links = [...document.querySelectorAll('.gallery-item>a')];
+let activeLinks = [], index = 0, returnFocus;
+function fitImage(img) {
+  const rotated = img.dataset.rotation === '-90';
+  img.style.setProperty('--rotation', rotated ? '-90deg' : '0deg');
+  if (!rotated) { img.style.width = ''; img.style.height = ''; return; }
+  if (!img.naturalWidth) return;
+  const container = img.parentElement;
+  const css = getComputedStyle(container);
+  const width = container.clientWidth - parseFloat(css.paddingLeft) - parseFloat(css.paddingRight);
+  const height = container.clientHeight - parseFloat(css.paddingTop) - parseFloat(css.paddingBottom);
+  if (!width || !height) return;
+  const scale = Math.min(width / img.naturalHeight, height / img.naturalWidth);
+  img.style.width = `${img.naturalWidth * scale}px`;
+  img.style.height = `${img.naturalHeight * scale}px`;
+}
+const orientedImages = [...document.querySelectorAll('.gallery-item img[data-rotation]'), image];
+const resizeImages = new ResizeObserver(entries => entries.forEach(entry => fitImage(entry.target.querySelector('img'))));
+orientedImages.forEach(img => {
+  img.addEventListener('load', () => fitImage(img));
+  resizeImages.observe(img.parentElement);
+  if (img.complete) fitImage(img);
+});
+function renderImage() {
+  const link = activeLinks[index];
+  image.dataset.rotation = link.dataset.rotation || '0';
+  image.src = link.href; image.alt = link.querySelector('img').alt;
+  requestAnimationFrame(() => fitImage(image));
+  original.href = link.href;
+  caption.textContent = `${index+1} / ${activeLinks.length} · ${image.alt}`;
+}
+links.forEach(link => link.addEventListener('click', event => {
+  if (event.ctrlKey || event.metaKey || event.shiftKey || !viewer.showModal) return;
+  event.preventDefault();
+  activeLinks = links.filter(item => !item.closest('.gallery-section').hidden);
+  index = activeLinks.indexOf(link);returnFocus = link;renderImage();viewer.showModal();document.body.style.overflow='hidden';
+}));
+function step(direction) { index = (index + direction + activeLinks.length) % activeLinks.length; renderImage(); }
+document.querySelector('#previous').addEventListener('click', () => step(-1));
+document.querySelector('#next').addEventListener('click', () => step(1));
+document.querySelector('#close-viewer').addEventListener('click', () => viewer.close());
+viewer.addEventListener('keydown', event => {if(event.key==='ArrowLeft'){event.preventDefault();step(-1);}if(event.key==='ArrowRight'){event.preventDefault();step(1);}});
+viewer.addEventListener('close', () => {document.body.style.overflow='';returnFocus?.focus();});
