@@ -29,10 +29,10 @@ if (robotActions) {
     robotActions.classList.add('project-actions');
     robotIntro.append(robotActions);
     const labels = {
-      '作品链接': '打开作品链接',
-      '运动仿真': '观看运动仿真',
-      '爆炸动画': '观看爆炸动画',
-      '模型展示': '打开模型展示'
+      '作品链接': '点击打开作品链接',
+      '运动仿真': '点击观看运动仿真',
+      '爆炸动画': '点击观看爆炸动画',
+      '模型展示': '点击打开模型展示'
     };
     robotActions.querySelectorAll('a').forEach(link => {
       const label = labels[link.textContent.trim()];
