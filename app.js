@@ -1,4 +1,7 @@
 const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+const root = document.documentElement;
+root.classList.add('motion-ready');
+requestAnimationFrame(() => root.classList.add('is-ready'));
 // Review updates: keep the portfolio copy concise and add the requested model link.
 const aboutCopy = document.querySelector('#about .about-copy');
 if (aboutCopy) {
@@ -47,23 +50,45 @@ if (robotActions) {
 const contactMeta = document.querySelector('#contact .contact p:last-of-type');
 if (contactMeta) contactMeta.textContent = '2027届本科毕业生';
 if (!reduced.matches && matchMedia('(pointer:fine)').matches) {
-  document.querySelectorAll('.glass').forEach(card => card.addEventListener('pointermove', e => {
-    const r = card.getBoundingClientRect();
-    card.style.setProperty('--mx', `${e.clientX-r.left}px`);
-    card.style.setProperty('--my', `${e.clientY-r.top}px`);
-  }));
+  document.querySelectorAll('.glass').forEach(card => {
+    card.addEventListener('pointermove', e => {
+      const r = card.getBoundingClientRect();
+      card.style.setProperty('--mx', `${e.clientX-r.left}px`);
+      card.style.setProperty('--my', `${e.clientY-r.top}px`);
+    });
+  });
 }
+const revealTargets = [...document.querySelectorAll('.section>.section-heading,.about-grid,.skills-grid,.project-grid,.filters,.gallery-section,.contact')];
+revealTargets.forEach(target => target.dataset.reveal = '');
 if (!reduced.matches && 'IntersectionObserver' in window) {
   const observer = new IntersectionObserver(entries => entries.forEach(entry => {
-    if (entry.isIntersecting) { entry.target.classList.add('reveal'); observer.unobserve(entry.target); }
-  }), {threshold:.08});
-  document.querySelectorAll('.hero,.section>.section-heading').forEach(el => observer.observe(el));
+    if (entry.isIntersecting) { entry.target.classList.add('is-in'); observer.unobserve(entry.target); }
+  }), {threshold:.12});
+  revealTargets.forEach(target => observer.observe(target));
+} else revealTargets.forEach(target => target.classList.add('is-in'));
+
+const header = document.querySelector('header');
+const navLinks = [...document.querySelectorAll('nav a[href^="#"]')];
+const navTargets = navLinks.map(link => document.querySelector(link.getAttribute('href'))).filter(Boolean);
+const updateHeader = () => header?.classList.toggle('is-scrolled', scrollY > 12);
+updateHeader();
+addEventListener('scroll', updateHeader, {passive:true});
+if ('IntersectionObserver' in window) {
+  const navObserver = new IntersectionObserver(entries => entries.forEach(entry => {
+    if (!entry.isIntersecting) return;
+    navLinks.forEach(link => link.setAttribute('aria-current', String(link.getAttribute('href') === '#' + entry.target.id)));
+  }), {rootMargin:'-38% 0px -53% 0px',threshold:0});
+  navTargets.forEach(target => navObserver.observe(target));
 }
 const sections = [...document.querySelectorAll('.gallery-section')];
 const filters = [...document.querySelectorAll('[data-filter]')];
 function filterGallery(id) {
-  sections.forEach(section => section.hidden = id !== 'all' && section.id !== id);
-  filters.forEach(button => button.setAttribute('aria-pressed', String(button.dataset.filter === id)));
+  const update = () => {
+    sections.forEach(section => section.hidden = id !== 'all' && section.id !== id);
+    filters.forEach(button => button.setAttribute('aria-pressed', String(button.dataset.filter === id)));
+  };
+  if (!reduced.matches && document.startViewTransition) document.startViewTransition(update);
+  else update();
 }
 filters.forEach(button => button.addEventListener('click', () => filterGallery(button.dataset.filter)));
 window.addEventListener('hashchange', () => { if (sections.some(s => '#'+s.id === location.hash)) filterGallery('all'); });
