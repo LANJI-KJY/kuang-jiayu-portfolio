@@ -2,9 +2,7 @@ const reduced = matchMedia('(prefers-reduced-motion: reduce)');
 // Review updates: keep the portfolio copy concise and add the requested model link.
 const aboutCopy = document.querySelector('#about .about-copy');
 if (aboutCopy) {
-  const paragraphs = [...aboutCopy.querySelectorAll('p')];
-  if (paragraphs[0]) paragraphs[0].textContent = '获成图大赛、3D大赛双料全国一等奖，均连创校史最佳，且为学校在这两项赛事中唯一的国一获奖者/团队（队长）。';
-  paragraphs.slice(1).forEach(paragraph => paragraph.remove());
+  aboutCopy.innerHTML = '<p>获 <span class="award-competition">成图大赛</span>、<span class="award-competition">3D大赛</span> 双料 <strong class="award-primary">全国一等奖</strong>，均连创校史最佳，且为学校在这两项赛事中唯一的国一获奖者/团队（队长）。</p>';
 }
 const skillPoints = { SolidWorks: 5, AutoCAD: 4, ANSYS: 2, KeyShot: 3 };
 document.querySelectorAll('.skill').forEach(skill => {
@@ -30,6 +28,19 @@ if (robotActions) {
   if (robotIntro) {
     robotActions.classList.add('project-actions');
     robotIntro.append(robotActions);
+    const labels = {
+      '作品链接': '打开作品链接',
+      '运动仿真': '观看运动仿真',
+      '爆炸动画': '观看爆炸动画',
+      '模型展示': '打开模型展示'
+    };
+    robotActions.querySelectorAll('a').forEach(link => {
+      const label = labels[link.textContent.trim()];
+      if (label) {
+        link.textContent = label;
+        link.setAttribute('aria-label', label + '（新窗口打开）');
+      }
+    });
     robotActions.querySelectorAll('a').forEach(link => link.addEventListener('click', event => event.stopPropagation()));
   }
 }
