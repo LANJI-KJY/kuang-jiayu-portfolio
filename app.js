@@ -99,7 +99,8 @@ const viewer = document.querySelector('#lightbox');
 const image = document.querySelector('#viewer-image');
 const caption = document.querySelector('#image-caption');
 const original = document.querySelector('#original');
-const links = [...document.querySelectorAll('.gallery-item>a')];
+const galleryLinks = [...document.querySelectorAll('.gallery-item>a')];
+const projectLinks = [...document.querySelectorAll('.case-pair figure>a')];
 let activeLinks = [], index = 0, returnFocus;
 function fitImage(img) {
   const rotated = img.dataset.rotation === '-90';
@@ -128,12 +129,16 @@ function renderImage() {
   image.src = link.href; image.alt = link.querySelector('img').alt;
   requestAnimationFrame(() => fitImage(image));
   original.href = link.href;
-  caption.textContent = `${index+1} / ${activeLinks.length} · ${image.alt}`;
+  const title = link.closest('figure')?.querySelector('figcaption strong')?.textContent || image.alt;
+  caption.textContent = `${index+1} / ${activeLinks.length} · ${title}`;
 }
-links.forEach(link => link.addEventListener('click', event => {
+[...galleryLinks, ...projectLinks].forEach(link => link.addEventListener('click', event => {
   if (event.ctrlKey || event.metaKey || event.shiftKey || !viewer.showModal) return;
   event.preventDefault();
-  activeLinks = links.filter(item => !item.closest('.gallery-section').hidden);
+  const pair = link.closest('.case-pair');
+  activeLinks = pair
+    ? [...pair.querySelectorAll('figure>a')]
+    : galleryLinks.filter(item => !item.closest('.gallery-section').hidden);
   index = activeLinks.indexOf(link);returnFocus = link;renderImage();viewer.showModal();document.body.style.overflow='hidden';
 }));
 let slideAnimation;
@@ -152,4 +157,4 @@ document.querySelector('#previous').addEventListener('click', () => step(-1));
 document.querySelector('#next').addEventListener('click', () => step(1));
 document.querySelector('#close-viewer').addEventListener('click', () => viewer.close());
 viewer.addEventListener('keydown', event => {if(event.key==='ArrowLeft'){event.preventDefault();step(-1);}if(event.key==='ArrowRight'){event.preventDefault();step(1);}});
-viewer.addEventListener('close', () => {document.body.style.overflow='';returnFocus?.focus();});
+viewer.addEventListener('close', () => {document.body.style.overflow='';returnFocus?.focus({preventScroll:true});});
