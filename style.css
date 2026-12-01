@@ -95,6 +95,22 @@ dialog[open]::backdrop{animation:backdrop-in .28s ease both}
 @keyframes gallery-in{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
 
 /* An ice-glass frame around the model, with a stationary reading surface. */
+.case-pair {
+  display: grid;
+  grid-template-columns: repeat(2,minmax(0,1fr));
+  gap: 20px;
+  padding: 18px clamp(16px,3vw,34px);
+  background: #f3f9fb;
+}
+.case-pair figure { margin: 0; }
+.case-pair a { display: block; background: white; cursor: zoom-in; }
+.case-pair img { width: 100%; height: clamp(180px,24vw,300px); object-fit: contain; }
+.case-pair figcaption { padding-block: 10px; color: #426579; font-size: .94rem; }
+.case-pair strong { display: block; color: #173f55; }
+@media (max-width:600px) {
+  .case-pair { grid-template-columns: 1fr; }
+  .project-intro .project-actions a[href*="BV1Yho6BCEaA"] { color: white; background: #175775; }
+}
 .hero-object.glass {
   isolation: isolate;
   background: linear-gradient(145deg, #ffffffdf, #e1f5fbad 53%, #cde7f1aa);
