@@ -63,7 +63,7 @@ revealTargets.forEach(target => target.dataset.reveal = '');
 if (!reduced.matches && 'IntersectionObserver' in window) {
   const observer = new IntersectionObserver(entries => entries.forEach(entry => {
     if (entry.isIntersecting) { entry.target.classList.add('is-in'); observer.unobserve(entry.target); }
-  }), {threshold:.12});
+  }), {threshold:0});
   revealTargets.forEach(target => observer.observe(target));
 } else revealTargets.forEach(target => target.classList.add('is-in'));
 
@@ -136,7 +136,18 @@ links.forEach(link => link.addEventListener('click', event => {
   activeLinks = links.filter(item => !item.closest('.gallery-section').hidden);
   index = activeLinks.indexOf(link);returnFocus = link;renderImage();viewer.showModal();document.body.style.overflow='hidden';
 }));
-function step(direction) { index = (index + direction + activeLinks.length) % activeLinks.length; renderImage(); }
+let slideAnimation;
+function step(direction) {
+  index = (index + direction + activeLinks.length) % activeLinks.length;
+  renderImage();
+  slideAnimation?.cancel();
+  if (!reduced.matches && image.animate) {
+    slideAnimation = image.animate([
+      { opacity: .65, translate: direction * 12 + 'px 0' },
+      { opacity: 1, translate: '0 0' }
+    ], { duration: 185, easing: 'cubic-bezier(.16,1,.3,1)' });
+  }
+}
 document.querySelector('#previous').addEventListener('click', () => step(-1));
 document.querySelector('#next').addEventListener('click', () => step(1));
 document.querySelector('#close-viewer').addEventListener('click', () => viewer.close());
