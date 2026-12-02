@@ -77,17 +77,24 @@ document.querySelectorAll('details.project').forEach((details, i) => {
   button.className = label.className;
   button.setAttribute('aria-controls', panel.id);
   label.replaceWith(button);
-  let closing;
-  function setExpanded(open, animateClose = false) {
-    closing?.cancel();
-    closing = null;
+  let panelAnimation;
+  function setExpanded(open, animate = false) {
+    const height = panel.hidden ? 0 : panel.getBoundingClientRect().height;
+    panelAnimation?.cancel();
+    panelAnimation = null;
     panel.inert = !open;
-    if (!open && animateClose && !reduced.matches && panel.animate) {
-      closing = panel.animate([{opacity: 1}, {opacity: 0}], {duration: 200, easing: 'ease-in'});
-      closing.onfinish = event => {
-        if (closing !== event.target) return;
-        panel.hidden = true;
-        if (expandedProject === setExpanded) expandedProject = null;
+    panel.hidden = false;
+    const targetHeight = open ? panel.getBoundingClientRect().height : 0;
+    if (animate && !reduced.matches) {
+      panelAnimation = panel.animate([
+        {height: height + 'px', opacity: open ? .3 : 1},
+        {height: targetHeight + 'px', opacity: open ? 1 : 0}
+      ], {duration: open ? 240 : 190, easing: 'cubic-bezier(.2,.7,.2,1)'});
+      panelAnimation.onfinish = event => {
+        if (panelAnimation !== event.target) return;
+        panel.hidden = !open;
+        panelAnimation = null;
+        if (!open && expandedProject === setExpanded) expandedProject = null;
       };
     } else panel.hidden = !open;
     card.classList.toggle('expanded', open);
@@ -100,7 +107,7 @@ document.querySelectorAll('details.project').forEach((details, i) => {
     const top = button.getBoundingClientRect().top;
     const opening = button.getAttribute('aria-expanded') === 'false';
     if (expandedProject !== setExpanded) expandedProject?.(false);
-    setExpanded(opening, !opening);
+    setExpanded(opening, true);
     expandedProject = setExpanded;
     const delta = button.getBoundingClientRect().top - top;
     if (delta) window.scrollBy({top: delta, behavior: 'instant'});
@@ -141,19 +148,64 @@ if (!reduced.matches && 'IntersectionObserver' in window) {
   revealTargets.forEach(target => observer.observe(target));
 } else revealTargets.forEach(target => target.classList.add('is-in'));
 
-const header = document.querySelector('header');
-const navLinks = [...document.querySelectorAll('nav a[href^="#"]')];
-const navTargets = navLinks.map(link => document.querySelector(link.getAttribute('href'))).filter(Boolean);
-const updateHeader = () => header?.classList.toggle('is-scrolled', scrollY > 12);
-updateHeader();
-addEventListener('scroll', updateHeader, {passive:true});
-if ('IntersectionObserver' in window) {
-  const navObserver = new IntersectionObserver(entries => entries.forEach(entry => {
-    if (!entry.isIntersecting) return;
-    navLinks.forEach(link => link.setAttribute('aria-current', String(link.getAttribute('href') === '#' + entry.target.id)));
-  }), {rootMargin:'-38% 0px -53% 0px',threshold:0});
-  navTargets.forEach(target => navObserver.observe(target));
+// A single moving highlight is shared by the navigation and gallery filters.
+function moveSelection(container, selected) {
+  let indicator = container.querySelector('.selection-indicator');
+  if (!indicator) {
+    indicator = document.createElement('span');
+    indicator.className = 'selection-indicator';
+    indicator.setAttribute('aria-hidden', 'true');
+    container.prepend(indicator);
+  }
+  indicator.hidden = !selected;
+  if (!selected) return;
+  const previous = indicator.getBoundingClientRect();
+  const bounds = container.getBoundingClientRect();
+  const next = selected.getBoundingClientRect();
+  const x = next.left - bounds.left;
+  const y = next.top - bounds.top;
+  indicator.getAnimations().forEach(animation => animation.cancel());
+  indicator.style.width = next.width + 'px';
+  indicator.style.height = next.height + 'px';
+  indicator.style.transform = 'translate(' + x + 'px,' + y + 'px)';
+  if (previous.width && !reduced.matches) {
+    indicator.animate([
+      {transform: 'translate(' + (previous.left - bounds.left) + 'px,' + (previous.top - bounds.top) + 'px) scale(' + previous.width / next.width + ',' + previous.height / next.height + ')'},
+      {transform: 'translate(' + x + 'px,' + y + 'px) scale(1)'}
+    ], {duration: 220, easing: 'cubic-bezier(.16,1,.3,1)'});
+  }
 }
+const header = document.querySelector('header');
+const navigation = header.querySelector('nav');
+const navLinks = [...navigation.querySelectorAll('a[href^="#"]')];
+const navTargets = navLinks.map(link => document.querySelector(link.hash));
+let activeNav = null, headerFrame = 0;
+function updateHeader() {
+  headerFrame = 0;
+  header.classList.toggle('is-scrolled', scrollY > 12);
+  const threshold = header.getBoundingClientRect().bottom + 60;
+  let selected = null;
+  navTargets.forEach((target, i) => {
+    if (target.getBoundingClientRect().top <= threshold) selected = navLinks[i];
+  });
+  if (scrollY > 0 && innerHeight + scrollY >= root.scrollHeight - 4) selected = navLinks.at(-1);
+  if (selected !== activeNav) {
+    activeNav = selected;
+    navLinks.forEach(link => {
+      if (link === selected) link.setAttribute('aria-current', 'location');
+      else link.removeAttribute('aria-current');
+    });
+    moveSelection(navigation, selected);
+  }
+}
+updateHeader();
+addEventListener('scroll', () => {
+  if (!headerFrame) headerFrame = requestAnimationFrame(updateHeader);
+}, {passive: true});
+new ResizeObserver(() => {
+  root.style.setProperty('--header-offset', Math.ceil(header.getBoundingClientRect().height + 28) + 'px');
+  moveSelection(navigation, activeNav);
+}).observe(header);
 const sections = [...document.querySelectorAll('.gallery-section')];
 const filters = [...document.querySelectorAll('[data-filter]')];
 const results = document.createElement('div');
@@ -162,11 +214,16 @@ sections[0].before(results);
 results.append(...sections);
 let filterAnimation;
 let selectedFilter = 'all';
+const filterBar = document.querySelector('.filters');
+new ResizeObserver(() => {
+  moveSelection(filterBar, filters.find(button => button.dataset.filter === selectedFilter));
+}).observe(filterBar);
 function filterGallery(id, animate = true) {
   if (selectedFilter === id && animate) return;
   selectedFilter = id;
   filterAnimation?.cancel();
   filters.forEach(button => button.setAttribute('aria-pressed', String(button.dataset.filter === id)));
+  moveSelection(filterBar, filters.find(button => button.dataset.filter === id));
   const update = () => sections.forEach(section => section.hidden = id !== 'all' && section.id !== id);
   if (!animate || reduced.matches || !results.animate) {
     filterAnimation = null;
@@ -221,6 +278,7 @@ orientedImages.forEach(img => {
 const stage = image.parentElement;
 const zoomButton = document.querySelector('#viewer-zoom');
 let zoom = 1, panX = 0, panY = 0, gesture, lastTap;
+let imageRevision = 0, imageAnimation, viewerClosing = false;
 function setPan(x, y) {
   const rotated = image.dataset.rotation === '-90';
   const limitX = Math.max(0, ((rotated ? image.offsetHeight : image.offsetWidth) * zoom - stage.clientWidth) / 2);
@@ -231,6 +289,8 @@ function setPan(x, y) {
   image.style.setProperty('--pan-y', panY + 'px');
 }
 function setZoom(value, x, y) {
+  imageAnimation?.cancel();
+  viewer.classList.remove('is-transitioning');
   const rect = stage.getBoundingClientRect();
   zoom = value;
   image.style.setProperty('--zoom', zoom);
@@ -275,16 +335,66 @@ stage.addEventListener('pointerup', event => {
 });
 stage.addEventListener('pointercancel', () => { gesture = lastTap = null; });
 new ResizeObserver(() => { if (viewer.open) setPan(panX, panY); }).observe(stage);
-function renderImage() {
+const viewerStatus = document.querySelector('#viewer-status');
+
+// Measure the visible image inside object-fit: contain, including rotated drawings.
+function imageBounds(img) {
+  const rect = img.getBoundingClientRect();
+  const rotated = img.dataset.rotation === '-90';
+  const width = rotated ? img.naturalHeight : img.naturalWidth;
+  const height = rotated ? img.naturalWidth : img.naturalHeight;
+  const fit = Math.min(rect.width / width, rect.height / height);
+  return {
+    x: rect.left + rect.width / 2,
+    y: rect.top + rect.height / 2,
+    width: width * fit,
+    height: height * fit
+  };
+}
+async function renderImage(thumbnail = null, direction = 0) {
+  const revision = ++imageRevision;
+  imageAnimation?.cancel();
   gesture = lastTap = null;
   setZoom(1);
   const link = activeLinks[index];
   image.dataset.rotation = link.dataset.rotation || '0';
-  image.src = link.href; image.alt = link.querySelector('img').alt;
-  requestAnimationFrame(() => fitImage(image));
+  image.style.visibility = 'hidden';
+  stage.setAttribute('aria-busy', 'true');
+  viewerStatus.textContent = '正在加载原图…';
+  viewerStatus.hidden = false;
+  image.src = link.href;
+  image.alt = link.querySelector('img').alt;
   original.href = link.href;
   const title = link.closest('figure')?.querySelector('figcaption strong')?.textContent || image.alt;
-  caption.textContent = `${index+1} / ${activeLinks.length} · ${title}`;
+  caption.textContent = (index + 1) + ' / ' + activeLinks.length + ' · ' + title;
+  try {
+    await image.decode();
+  } catch {
+    if (revision !== imageRevision) return;
+    viewerStatus.textContent = '图片暂时无法加载，请点击“打开原图”重试。';
+    stage.setAttribute('aria-busy', 'false');
+    return;
+  }
+  if (revision !== imageRevision || !viewer.open || viewerClosing) return;
+  fitImage(image);
+  image.style.visibility = '';
+  viewerStatus.hidden = true;
+  stage.setAttribute('aria-busy', 'false');
+  if (reduced.matches) return;
+  if (thumbnail) {
+    const from = imageBounds(thumbnail), to = imageBounds(image);
+    viewer.classList.add('is-transitioning');
+    imageAnimation = image.animate([
+      {translate: (from.x - to.x) + 'px ' + (from.y - to.y) + 'px', scale: from.width / to.width, opacity: .5},
+      {translate: '0px 0px', scale: 1, opacity: 1}
+    ], {duration: 280, easing: 'cubic-bezier(.16,1,.3,1)'});
+    imageAnimation.onfinish = () => viewer.classList.remove('is-transitioning');
+  } else {
+    imageAnimation = image.animate([
+      {opacity: .4, translate: direction * 14 + 'px 0'},
+      {opacity: 1, translate: '0px 0px'}
+    ], {duration: 180, easing: 'ease-out'});
+  }
 }
 [...galleryLinks, ...projectLinks].forEach(link => link.addEventListener('click', event => {
   if (event.ctrlKey || event.metaKey || event.shiftKey || !viewer.showModal) return;
@@ -293,22 +403,59 @@ function renderImage() {
   activeLinks = pair
     ? [...pair.querySelectorAll('figure>a')]
     : galleryLinks.filter(item => !item.closest('.gallery-section').hidden);
-  index = activeLinks.indexOf(link);returnFocus = link;viewer.showModal();renderImage();document.body.style.overflow='hidden';
+  index = activeLinks.indexOf(link);
+  returnFocus = link;
+  viewerClosing = false;
+  viewer.classList.remove('is-closing', 'is-transitioning');
+  viewer.showModal();
+  document.body.style.overflow = 'hidden';
+  renderImage(link.querySelector('img'));
 }));
-let slideAnimation;
 function step(direction) {
+  if (viewerClosing) return;
   index = (index + direction + activeLinks.length) % activeLinks.length;
-  renderImage();
-  slideAnimation?.cancel();
-  if (!reduced.matches && image.animate) {
-    slideAnimation = image.animate([
-      { opacity: .65, translate: direction * 12 + 'px 0' },
-      { opacity: 1, translate: '0 0' }
-    ], { duration: 185, easing: 'cubic-bezier(.16,1,.3,1)' });
+  renderImage(null, direction);
+}
+async function closeViewer() {
+  if (viewerClosing || !viewer.open) return;
+  viewerClosing = true;
+  imageRevision++;
+  imageAnimation?.cancel();
+  gesture = lastTap = null;
+  if (!reduced.matches) {
+    viewer.classList.add('is-closing', 'is-transitioning');
+    const thumbnail = activeLinks[index]?.querySelector('img');
+    const destination = thumbnail && imageBounds(thumbnail);
+    const visible = destination?.width > 0 && destination.y > 0 && destination.y < innerHeight;
+    let frames = [{opacity: 1}, {opacity: 0}];
+    if (visible && zoom === 1 && image.style.visibility !== 'hidden') {
+      const from = imageBounds(image);
+      frames = [
+        {translate: '0px 0px', scale: 1, opacity: 1},
+        {translate: (destination.x - from.x) + 'px ' + (destination.y - from.y) + 'px', scale: destination.width / from.width, opacity: .3}
+      ];
+    }
+    imageAnimation = image.animate(frames, {duration: 200, easing: 'cubic-bezier(.4,0,.8,1)', fill: 'forwards'});
+    await imageAnimation.finished.catch(() => {});
   }
+  viewer.close();
 }
 document.querySelector('#previous').addEventListener('click', () => step(-1));
 document.querySelector('#next').addEventListener('click', () => step(1));
-document.querySelector('#close-viewer').addEventListener('click', () => viewer.close());
-viewer.addEventListener('keydown', event => {if(event.key==='ArrowLeft'){event.preventDefault();step(-1);}if(event.key==='ArrowRight'){event.preventDefault();step(1);}});
-viewer.addEventListener('close', () => {document.body.style.overflow='';returnFocus?.focus({preventScroll:true});});
+document.querySelector('#close-viewer').addEventListener('click', closeViewer);
+viewer.addEventListener('cancel', event => {
+  event.preventDefault();
+  closeViewer();
+});
+viewer.addEventListener('keydown', event => {
+  if (event.key === 'ArrowLeft') { event.preventDefault(); step(-1); }
+  if (event.key === 'ArrowRight') { event.preventDefault(); step(1); }
+});
+viewer.addEventListener('close', () => {
+  imageRevision++;
+  imageAnimation?.cancel();
+  viewerClosing = false;
+  viewer.classList.remove('is-closing', 'is-transitioning');
+  document.body.style.overflow = '';
+  returnFocus?.focus({preventScroll: true});
+});
