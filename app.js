@@ -5,7 +5,7 @@ requestAnimationFrame(() => root.classList.add('is-ready'));
 // Review updates: keep the portfolio copy concise and add the requested model link.
 const aboutCopy = document.querySelector('#about .about-copy');
 if (aboutCopy) {
-  aboutCopy.innerHTML = '<p>获 <span class="award-competition">成图大赛</span>、<span class="award-competition">3D大赛</span> 双料 <strong class="award-primary">全国一等奖</strong>，均连创校史最佳，且为学校在这两项赛事中唯一的国一获奖者/团队（队长）。</p>';
+  aboutCopy.innerHTML = '<p>获 <span class="award-competition">成图大赛</span>、<span class="award-competition">3D大赛</span> 双料 <strong class="award-primary">全国一等奖</strong>，连创校史最佳，且为学校在这两项赛事中唯一的国一获奖者/团队（队长）。</p>';
 }
 const skillPoints = { SolidWorks: 5, AutoCAD: 4, ANSYS: 2, KeyShot: 3 };
 document.querySelectorAll('.skill').forEach(skill => {
