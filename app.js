@@ -2,11 +2,6 @@ const reduced = matchMedia('(prefers-reduced-motion: reduce)');
 const root = document.documentElement;
 root.classList.add('motion-ready');
 requestAnimationFrame(() => root.classList.add('is-ready'));
-// Review updates: keep the portfolio copy concise and add the requested model link.
-const aboutCopy = document.querySelector('#about .about-copy');
-if (aboutCopy) {
-  aboutCopy.innerHTML = '<p>获 <span class="award-competition">成图大赛</span>、<span class="award-competition">3D大赛</span> 双料 <strong class="award-primary">全国一等奖</strong>，连创校史最佳，且为学校在这两项赛事中唯一的国一获奖者/团队（队长）。</p>';
-}
 const skillPoints = { SolidWorks: 5, AutoCAD: 4, ANSYS: 2, KeyShot: 3 };
 document.querySelectorAll('.skill').forEach(skill => {
   const name = skill.querySelector('span')?.textContent.trim();
@@ -19,36 +14,6 @@ document.querySelectorAll('.skill').forEach(skill => {
     return dot;
   }));
 });
-const robotActions = document.querySelector('#projects .project .project-body .actions');
-if (robotActions) {
-  const originalLink = [...robotActions.querySelectorAll('a')].find(a => a.textContent.trim() === '三维展示');
-  if (originalLink) originalLink.textContent = '作品链接';
-  const modelLink = document.createElement('a');
-  modelLink.href = 'https://www.yuzhouyuan.world/models/69bc03b9f385787ba20e6427/art?modelId=69bc03b9f385787ba20e6427&type=art';
-  modelLink.target = '_blank'; modelLink.rel = 'noopener'; modelLink.textContent = '模型展示';
-  robotActions.append(modelLink);
-  const robotIntro = document.querySelector('#projects .project .project-intro');
-  if (robotIntro) {
-    robotActions.classList.add('project-actions');
-    robotIntro.append(robotActions);
-    const labels = {
-      '作品链接': '点击打开作品链接',
-      '运动仿真': '点击观看运动仿真',
-      '爆炸动画': '点击观看爆炸动画',
-      '模型展示': '点击打开模型展示'
-    };
-    robotActions.querySelectorAll('a').forEach(link => {
-      const label = labels[link.textContent.trim()];
-      if (label) {
-        link.textContent = label;
-        link.setAttribute('aria-label', label + '（新窗口打开）');
-      }
-    });
-    robotActions.querySelectorAll('a').forEach(link => link.addEventListener('click', event => event.stopPropagation()));
-  }
-}
-const contactMeta = document.querySelector('#contact .contact p:last-of-type');
-if (contactMeta) contactMeta.textContent = '2027届本科毕业生';
 // Keep the cards in their reading order while their detail panels share a desktop row.
 let expandedProject;
 document.querySelectorAll('details.project').forEach((details, i) => {
@@ -253,18 +218,21 @@ const caption = document.querySelector('#image-caption');
 const original = document.querySelector('#original');
 const galleryLinks = [...document.querySelectorAll('.gallery-item>a')];
 const projectLinks = [...document.querySelectorAll('.case-pair figure>a')];
+const modelView = document.querySelector('.model-view');
 let activeLinks = [], index = 0, returnFocus;
 function fitImage(img) {
   const rotated = img.dataset.rotation === '-90';
   img.style.setProperty('--rotation', rotated ? '-90deg' : '0deg');
-  if (!rotated) { img.style.width = ''; img.style.height = ''; return; }
+  if (!rotated && img !== image) return;
   if (!img.naturalWidth) return;
   const container = img.parentElement;
   const css = getComputedStyle(container);
   const width = container.clientWidth - parseFloat(css.paddingLeft) - parseFloat(css.paddingRight);
   const height = container.clientHeight - parseFloat(css.paddingTop) - parseFloat(css.paddingBottom);
   if (!width || !height) return;
-  const scale = Math.min(width / img.naturalHeight, height / img.naturalWidth);
+  const scale = rotated
+    ? Math.min(width / img.naturalHeight, height / img.naturalWidth)
+    : Math.min(width / img.naturalWidth, height / img.naturalHeight);
   img.style.width = `${img.naturalWidth * scale}px`;
   img.style.height = `${img.naturalHeight * scale}px`;
 }
@@ -381,7 +349,7 @@ async function renderImage(thumbnail = null, direction = 0) {
   viewerStatus.hidden = true;
   stage.setAttribute('aria-busy', 'false');
   if (reduced.matches) return;
-  if (thumbnail) {
+  if (thumbnail?.naturalWidth && thumbnail.getBoundingClientRect().width) {
     const from = imageBounds(thumbnail), to = imageBounds(image);
     viewer.classList.add('is-transitioning');
     imageAnimation = image.animate([
@@ -396,13 +364,18 @@ async function renderImage(thumbnail = null, direction = 0) {
     ], {duration: 180, easing: 'ease-out'});
   }
 }
-[...galleryLinks, ...projectLinks].forEach(link => link.addEventListener('click', event => {
+[modelView, ...galleryLinks, ...projectLinks].forEach(link => link.addEventListener('click', event => {
   if (event.ctrlKey || event.metaKey || event.shiftKey || !viewer.showModal) return;
   event.preventDefault();
   const pair = link.closest('.case-pair');
-  activeLinks = pair
-    ? [...pair.querySelectorAll('figure>a')]
-    : galleryLinks.filter(item => !item.closest('.gallery-section').hidden);
+  if (link === modelView) {
+    activeLinks = [...document.querySelectorAll('#robot .gallery-item>a')].map(item =>
+      item.href === modelView.href ? modelView : item);
+  } else if (pair) {
+    activeLinks = [...pair.querySelectorAll('figure>a')];
+  } else {
+    activeLinks = galleryLinks.filter(item => !item.closest('.gallery-section').hidden);
+  }
   index = activeLinks.indexOf(link);
   returnFocus = link;
   viewerClosing = false;
@@ -425,7 +398,7 @@ async function closeViewer() {
   if (!reduced.matches) {
     viewer.classList.add('is-closing', 'is-transitioning');
     const thumbnail = activeLinks[index]?.querySelector('img');
-    const destination = thumbnail && imageBounds(thumbnail);
+    const destination = thumbnail?.naturalWidth && imageBounds(thumbnail);
     const visible = destination?.width > 0 && destination.y > 0 && destination.y < innerHeight;
     let frames = [{opacity: 1}, {opacity: 0}];
     if (visible && zoom === 1 && image.style.visibility !== 'hidden') {
